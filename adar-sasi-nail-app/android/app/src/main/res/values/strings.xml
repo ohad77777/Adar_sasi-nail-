@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Adar Sasi Nail</string>
+    <string name="title_activity_main">Adar Sasi Nail</string>
+    <string name="package_name">com.adarsasinail.app</string>
+    <string name="custom_url_scheme">com.adarsasinail.app</string>
+</resources>
