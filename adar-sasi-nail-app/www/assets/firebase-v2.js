@@ -159,12 +159,14 @@
       catch (e) { state.app = root.firebase.initializeApp(cfg.firebaseConfig, 'adar-v2'); }
       state.auth = state.app.auth();
       state.database = state.app.database();
-      state.functions = state.app.functions(cfg.functionsRegion || 'europe-west1');
+      state.functions = typeof state.app.functions === 'function'
+        ? state.app.functions(cfg.functionsRegion || 'europe-west1')
+        : null;
       await state.auth.setPersistence(root.firebase.auth.Auth.Persistence.LOCAL);
       if (cfg.emulators && cfg.emulators.enabled) {
         state.auth.useEmulator('http://' + (cfg.emulators.host || '127.0.0.1') + ':' + (cfg.emulators.authPort || 9099));
         state.database.useEmulator(cfg.emulators.host || '127.0.0.1', cfg.emulators.databasePort || 9000);
-        state.functions.useEmulator(cfg.emulators.host || '127.0.0.1', cfg.emulators.functionsPort || 5001);
+        if (state.functions) state.functions.useEmulator(cfg.emulators.host || '127.0.0.1', cfg.emulators.functionsPort || 5001);
       }
       state.auth.onAuthStateChanged(function (user) { emitAuth(publicUser(user)); });
     }
