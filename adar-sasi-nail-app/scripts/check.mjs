@@ -63,6 +63,19 @@ for (const rel of [
 }
 
 check(!existsSync(join(root, 'www/admin.html')), 'Admin panel is not bundled into the customer app');
+check(existsSync(join(root, 'admin/index.html')), 'Separate web admin panel exists outside www');
+check(existsSync(join(root, 'admin/image-utils.js')), 'Admin image compression helper exists');
+const adminHtml = readFileSync(join(root, 'admin/index.html'), 'utf8');
+check(adminHtml.includes('signInAnonymously') && adminHtml.includes('claims.admin===true'), 'Admin panel uses anonymous auth plus admin claim');
+check(adminHtml.includes('public/gallery') && adminHtml.includes('public/services/'), 'Admin panel manages gallery and service images');
+const seed = readJson('firebase/emulator-seed.json');
+check(Object.keys(seed?.public?.services || {}).length === 6, 'Seed has six real services');
+check(Object.keys(seed?.public?.gallery || {}).length === 5, 'Seed has five imported gallery images');
+for (const item of [...Object.values(seed?.public?.services || {}), ...Object.values(seed?.public?.gallery || {})]) {
+  const rel = join('www', item.imageUrl || '');
+  check(/^assets\/images\/.+\.jpg$/.test(item.imageUrl || '') && existsSync(join(root, rel)) && statSync(join(root, rel)).size < 320000,
+    `${item.imageUrl} is a compressed local asset`);
+}
 
 const html = readFileSync(join(root, 'www/index.html'), 'utf8');
 check(html.includes('assets/native-bridge.js'), 'Customer page loads the native bridge');

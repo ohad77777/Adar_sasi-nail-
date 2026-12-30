@@ -24,8 +24,8 @@
     "sync": "cap sync",
     "sync:android": "cap sync android",
     "sync:ios": "cap sync ios",
-    "test": "node --test tests/customer-flows.test.mjs && cd firebase/functions-draft && npm test",
-    "test:client": "node --test tests/customer-flows.test.mjs",
+    "test": "node --test tests/customer-flows.test.mjs tests/admin-images.test.mjs && cd firebase/functions-draft && npm test",
+    "test:client": "node --test tests/customer-flows.test.mjs tests/admin-images.test.mjs",
     "emulator:seed": "node firebase/scripts/make-emulator-seed.mjs",
     "emulator": "firebase emulators:start --only auth,database,functions --project demo-adar-sasi-nail",
     "test:emulator-rules": "node tests/emulator-rules.mjs"
