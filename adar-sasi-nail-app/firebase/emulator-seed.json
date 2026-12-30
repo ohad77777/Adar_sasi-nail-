@@ -1,0 +1,112 @@
+{
+  "adminDevices": {},
+  "adminNotifications": {},
+  "appointments": {},
+  "public": {
+    "availability": {},
+    "business": {
+      "bookingLeadMinutes": 30,
+      "cancellationHours": 24,
+      "facebook": "",
+      "instagram": "",
+      "logoUrl": "assets/images/logo.jpg",
+      "name": "Adar Sasi Nail",
+      "phone": "",
+      "tiktok": "",
+      "timezone": "Asia/Jerusalem"
+    },
+    "gallery": {
+      "imported-1": {
+        "active": true,
+        "caption": "ציפורניים",
+        "imageUrl": "assets/images/gallery/gallery-1.jpg",
+        "sortOrder": 1
+      },
+      "imported-2": {
+        "active": true,
+        "caption": "",
+        "imageUrl": "assets/images/gallery/gallery-2.jpg",
+        "sortOrder": 2
+      },
+      "imported-3": {
+        "active": true,
+        "caption": "",
+        "imageUrl": "assets/images/gallery/gallery-3.jpg",
+        "sortOrder": 3
+      },
+      "imported-4": {
+        "active": true,
+        "caption": "",
+        "imageUrl": "assets/images/gallery/gallery-4.jpg",
+        "sortOrder": 4
+      },
+      "imported-5": {
+        "active": true,
+        "caption": "",
+        "imageUrl": "assets/images/gallery/gallery-5.jpg",
+        "sortOrder": 5
+      }
+    },
+    "services": {
+      "service-1": {
+        "active": true,
+        "color": "#ffd700",
+        "durationMinutes": 60,
+        "imageUrl": "assets/images/services/service-1.jpg",
+        "name": "מניקור + לק ג׳ל",
+        "priceIls": 100,
+        "sortOrder": 1
+      },
+      "service-2": {
+        "active": true,
+        "color": "#ff69b4",
+        "durationMinutes": 60,
+        "imageUrl": "assets/images/services/service-2.jpg",
+        "name": "מניקור + מבנה אנטומי",
+        "priceIls": 100,
+        "sortOrder": 2
+      },
+      "service-3": {
+        "active": true,
+        "color": "#dda0dd",
+        "durationMinutes": 120,
+        "imageUrl": "assets/images/services/service-3.jpg",
+        "name": "מניקור + בנייה בפוליג׳ל קצרה",
+        "priceIls": 180,
+        "sortOrder": 3
+      },
+      "service-4": {
+        "active": true,
+        "color": "#98fb98",
+        "durationMinutes": 120,
+        "imageUrl": "assets/images/services/service-4.jpg",
+        "name": "מניקור+ בנייה בינונית בפוליג׳ל",
+        "priceIls": 200,
+        "sortOrder": 4
+      },
+      "service-5": {
+        "active": true,
+        "color": "#87ceeb",
+        "durationMinutes": 130,
+        "imageUrl": "assets/images/services/service-5.jpg",
+        "name": "מניקור + בנייה ארוכה בפוליג׳ל",
+        "priceIls": 220,
+        "sortOrder": 5
+      },
+      "service-6": {
+        "active": true,
+        "color": "#c9a96e",
+        "durationMinutes": 45,
+        "imageUrl": "assets/images/services/service-6.jpg",
+        "name": "מניקור+ לק ג׳ל ברגליים",
+        "priceIls": 80,
+        "sortOrder": 6
+      }
+    }
+  },
+  "pushDeliveries": {},
+  "pushTargets": {},
+  "scheduleLocks": {},
+  "users": {},
+  "waitlist": {}
+}

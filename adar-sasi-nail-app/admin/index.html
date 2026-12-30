@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ניהול תמונות — Adar Sasi Nail</title>
+<style>
+body{font-family:Arial,sans-serif;background:#111;color:#fff;margin:0;padding:20px}main{max-width:900px;margin:auto}
+.card{background:#1d1d1d;border:1px solid #444;border-radius:16px;padding:18px;margin:16px 0}button{background:#d4af37;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer}
+button.danger{background:#8b2635;color:#fff}input,select{width:100%;box-sizing:border-box;padding:11px;margin:8px 0;border-radius:10px;border:1px solid #555;background:#222;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}.item img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+.muted{color:#bbb}.hidden{display:none}#status{white-space:pre-wrap;line-height:1.6}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+</style>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<script src="../www/assets/firebase-config.js"></script>
+<script src="image-utils.js"></script>
+</head><body><main>
+<h1>ניהול תמונות עבודות</h1>
+<p class="muted">פאנל נפרד מאפליקציית החנות. רק חשבון עם הרשאת מנהלת יכול לשמור שינויים.</p>
+<section class="card"><div id="status">מתחבר…</div>
+<div class="row"><button id="loginBtn" class="hidden">כניסה אנונימית</button><button id="refreshBtn" class="hidden">רענון הרשאה</button></div>
+<p class="muted">מזהה משתמש: <span id="uid" dir="ltr">—</span></p></section>
+
+<section id="adminArea" class="hidden">
+<div class="card"><h2>הוספת תמונה לגלריה</h2>
+<input id="galleryFile" type="file" accept="image/*">
+<input id="caption" maxlength="120" placeholder="כיתוב לתמונה (לא חובה)">
+<button id="uploadGallery">דחיסה והעלאה לגלריה</button>
+<p class="muted">התמונה מוקטנת עד 1200px ונדחסת ל-JPEG לפני שמירה, כדי לשמור על המסלול החינמי.</p></div>
+
+<div class="card"><h2>תמונות בגלריה</h2><div id="gallery" class="grid"></div></div>
+
+<div class="card"><h2>עדכון תמונת טיפול</h2>
+<select id="serviceSelect"></select><input id="serviceFile" type="file" accept="image/*">
+<button id="uploadService">דחיסה ועדכון תמונת טיפול</button><div id="services" class="grid" style="margin-top:16px"></div></div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id); let auth,db,user,isAdmin=false,publicData={};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function setStatus(t){$('status').textContent=t}
+function imageSrc(url){return url&&url.startsWith('assets/')?'../www/'+url:url}
+async function init(){
+ const cfg=window.ADAR_FIREBASE_V2_CONFIG;
+ if(!cfg?.enabled||!cfg.firebaseConfig) throw new Error('קונפיג Firebase לא נטען. פרסמי את admin לצד www/assets/firebase-config.js.');
+ const app=firebase.apps.find(a=>a.name==='adar-admin')||firebase.initializeApp(cfg.firebaseConfig,'adar-admin');
+ auth=app.auth(); db=app.database(); await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+ auth.onAuthStateChanged(async u=>{user=u;$('uid').textContent=u?.uid||'—';$('loginBtn').classList.toggle('hidden',!!u);$('refreshBtn').classList.toggle('hidden',!u);
+  if(!u){setStatus('יש להיכנס פעם אחת. אחר כך החיבור נשמר במכשיר.');return}
+  const token=await u.getIdTokenResult(true); isAdmin=token.claims.admin===true;
+  $('adminArea').classList.toggle('hidden',!isAdmin);
+  if(!isAdmin){setStatus('החשבון מחובר אבל אין לו עדיין הרשאת מנהלת. שלחי את מזהה המשתמש לאוהד כדי שייתן admin claim.');return}
+  setStatus('מחוברת כמנהלת. אפשר להעלות תמונות.'); await loadPublic();
+ });
+}
+async function loadPublic(){
+ publicData=(await db.ref('public').once('value')).val()||{};
+ const gallery=Object.entries(publicData.gallery||{}).sort((a,b)=>(a[1].sortOrder||0)-(b[1].sortOrder||0));
+ $('gallery').innerHTML=gallery.length?gallery.map(([id,x])=>`<div class="item"><img src="${esc(imageSrc(x.imageUrl))}" alt=""><p>${esc(x.caption||'')}</p><button class="danger" data-delete="${esc(id)}">מחיקה</button></div>`).join(''):'<p class="muted">אין תמונות עדיין.</p>';
+ document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(confirm('למחוק את התמונה מהגלריה?')){await db.ref('public/gallery/'+b.dataset.delete).remove();await loadPublic();}});
+ const services=Object.entries(publicData.services||{}).sort((a,b)=>(a[1].sortOrder||0)-(b[1].sortOrder||0));
+ $('serviceSelect').innerHTML=services.map(([id,x])=>`<option value="${esc(id)}">${esc(x.name)}</option>`).join('');
+ $('services').innerHTML=services.map(([id,x])=>`<div class="item"><img src="${esc(imageSrc(x.imageUrl))}" alt=""><p>${esc(x.name)}</p></div>`).join('');
+}
+$('loginBtn').onclick=async()=>{try{await auth.signInAnonymously()}catch(e){setStatus('שגיאת כניסה: '+e.message)}};
+$('refreshBtn').onclick=async()=>{await user?.getIdToken(true);location.reload()};
+$('uploadGallery').onclick=async()=>{try{setStatus('דוחס ומעלה תמונה…');
+ const dataUrl=await AdarAdminImages.compressImageFile($('galleryFile').files[0]);
+ const item=AdarAdminImages.galleryItem(dataUrl,$('caption').value,Date.now());
+ await db.ref('public/gallery').push(item); $('galleryFile').value='';$('caption').value='';await loadPublic();setStatus('התמונה נוספה לגלריה והלקוחות יראו אותה.');
+}catch(e){setStatus('לא הצלחנו להעלות: '+e.message)}};
+$('uploadService').onclick=async()=>{try{const id=$('serviceSelect').value;if(!id)throw new Error('אין טיפול נבחר');
+ setStatus('דוחס ומעדכן תמונת טיפול…');const dataUrl=await AdarAdminImages.compressImageFile($('serviceFile').files[0]);
+ if(dataUrl.length>AdarAdminImages.MAX_DATA_URL_LENGTH)throw new Error('התמונה גדולה מדי אחרי דחיסה');
+ await db.ref('public/services/'+id+'/imageUrl').set(dataUrl);await loadPublic();setStatus('תמונת הטיפול עודכנה.');
+}catch(e){setStatus('לא הצלחנו לעדכן: '+e.message)}};
+init().catch(e=>setStatus('שגיאה: '+e.message));
+</script></body></html>

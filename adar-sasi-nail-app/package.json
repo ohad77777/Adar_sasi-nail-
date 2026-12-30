@@ -1,0 +1,34 @@
+{
+  "dependencies": {
+    "@capacitor-firebase/authentication": "^9.0.0",
+    "@capacitor-firebase/messaging": "^9.0.0",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@capacitor/status-bar": "^9.0.4"
+  },
+  "description": "Adar Sasi Nail customer app for Android and iOS (Capacitor)",
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "firebase-tools": "^14.27.0"
+  },
+  "name": "adar-sasi-nail-app",
+  "private": true,
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "doctor": "cap doctor",
+    "open:android": "cap open android",
+    "open:ios": "cap open ios",
+    "sync": "cap sync",
+    "sync:android": "cap sync android",
+    "sync:ios": "cap sync ios",
+    "test": "node --test tests/customer-flows.test.mjs tests/admin-images.test.mjs && cd firebase/functions-draft && npm test",
+    "test:client": "node --test tests/customer-flows.test.mjs tests/admin-images.test.mjs",
+    "emulator:seed": "node firebase/scripts/make-emulator-seed.mjs",
+    "emulator": "firebase emulators:start --only auth,database,functions --project demo-adar-sasi-nail",
+    "test:emulator-rules": "node tests/emulator-rules.mjs"
+  },
+  "version": "0.1.0"
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <!-- Simple gem/nail-art mark: notification icons must be white on transparent. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,2 L20,9 L12,22 L4,9 Z M12,5.2 L16.8,9 L12,18.4 L7.2,9 Z"/>
+</vector>

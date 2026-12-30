@@ -1,0 +1,50 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+*.log
+
+# Capacitor generated web copies are recreated by `npx cap sync`.
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+
+# Android / Gradle
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.aab
+*.apk
+
+# iOS / Xcode
+ios/App/Pods/
+ios/DerivedData/
+*.xcarchive
+*.ipa
+
+# Signing and secrets — never commit
+*.keystore
+*.jks
+*.p12
+*.p8
+*service-account*.json
+firebase/functions-draft/lib/
+*.mobileprovision
+.env
+.env.*
+!/.env.example
+key.properties
+
+# Firebase native environment files are intentionally excluded from the public
+# repository to avoid staging/production mix-ups and unnecessary exposure.
+# Download them locally from Firebase Console; never commit server keys instead.
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/

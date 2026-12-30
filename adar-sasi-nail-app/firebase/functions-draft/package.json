@@ -1,0 +1,20 @@
+{
+  "dependencies": {
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": "22"
+  },
+  "main": "lib/index.js",
+  "name": "adar-sasi-nail-functions-draft",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit",
+    "test": "npm run build && node --test lib/domain.test.js lib/push.test.js"
+  }
+}
