@@ -366,6 +366,20 @@
   function writePath(path, value) { return databaseRequest('PUT', path, value); }
   function deletePath(path) { return databaseRequest('DELETE', path); }
   function multiPathUpdate(updates) { return databaseRequest('PATCH', '', updates); }
+  async function multiPathUpdateWithOccupancyFallback(updates) {
+    try {
+      return await multiPathUpdate(updates);
+    } catch (error) {
+      var keys = Object.keys(updates).filter(function (key) { return key.indexOf('occupiedSlots/') === 0; });
+      if (!keys.length || String(error && error.message).indexOf('הרשאה') === -1) throw error;
+      // Staging may still have the previous Rules until the updated file is
+      // published there. scheduleLocks remain authoritative, so retry the
+      // same atomic update without the display-only occupancy mirror.
+      var retry = Object.assign({}, updates);
+      keys.forEach(function (key) { delete retry[key]; });
+      return multiPathUpdate(retry);
+    }
+  }
 
   function nowIso() { return new Date().toISOString(); }
   function safeId(value, fallbackPrefix) {
@@ -404,7 +418,8 @@
       readPath('users/' + user.uid + '/profile'),
       readPath('users/' + user.uid + '/appointments'),
       readPath('users/' + user.uid + '/waitlist'),
-      readPath('users/' + user.uid + '/notifications')
+      readPath('users/' + user.uid + '/notifications'),
+      readPath('occupiedSlots').catch(function () { return {}; })
     ]);
     if (values[1]) {
       user.displayName = values[1].displayName || user.displayName;
@@ -417,7 +432,8 @@
       profile: values[1],
       appointments: values[2] || {},
       waitlist: values[3] || {},
-      notifications: values[4] || {}
+      notifications: values[4] || {},
+      occupiedSlots: values[5] || {}
     };
   }
 
@@ -487,9 +503,10 @@
         uid: user.uid, appointmentId: appointmentId, date: data.date, time: data.time,
         status: 'pending', createdAt: createdAt
       };
+      updates['occupiedSlots/' + key] = true;
     });
     try {
-      await multiPathUpdate(updates);
+      await multiPathUpdateWithOccupancyFallback(updates);
     } catch (error) {
       throw new Error('השעה הזו נתפסה הרגע או שהגעת למגבלת בקשות היום. בחרי שעה אחרת או נסי מחר.');
     }
@@ -512,13 +529,16 @@
     var updates = {};
     updates['appointments/' + id] = updated;
     updates['users/' + user.uid + '/appointments/' + id] = updated;
-    (appointment.lockKeys || []).forEach(function (key) { updates['scheduleLocks/' + key] = null; });
+    (appointment.lockKeys || []).forEach(function (key) {
+      updates['scheduleLocks/' + key] = null;
+      updates['occupiedSlots/' + key] = null;
+    });
     updates['adminNotifications/cancel-' + id] = {
       type: 'booking-cancelled', appointmentId: id, uid: user.uid,
       title: 'תור בוטל', body: appointment.displayName + ' · ' + appointment.date + ' ' + appointment.time,
       createdAt: nowIso(), read: false
     };
-    await multiPathUpdate(updates);
+    await multiPathUpdateWithOccupancyFallback(updates);
     return { appointmentId: id, status: 'cancelled' };
   }
 
@@ -538,6 +558,12 @@
     var updates = {};
     updates['waitlist/' + id] = item;
     updates['users/' + user.uid + '/waitlist/' + id] = item;
+    updates['adminNotifications/waitlist-' + id] = {
+      type: 'waitlist-created', appointmentId: '', uid: user.uid,
+      title: 'בקשת רשימת המתנה חדשה',
+      body: profile.displayName + ' · ' + item.serviceName + ' · ' + item.date,
+      createdAt: item.createdAt, read: false
+    };
     await multiPathUpdate(updates);
     return { waitlistId: id, status: 'pending' };
   }
@@ -551,6 +577,12 @@
     var updates = {};
     updates['waitlist/' + id] = updated;
     updates['users/' + user.uid + '/waitlist/' + id] = updated;
+    updates['adminNotifications/waitlist-cancel-' + id] = {
+      type: 'waitlist-cancelled', appointmentId: '', uid: user.uid,
+      title: 'בקשת המתנה בוטלה',
+      body: (item.displayName || 'לקוחה') + ' · ' + (item.serviceName || '') + ' · ' + item.date,
+      createdAt: nowIso(), read: false
+    };
     await multiPathUpdate(updates);
     return { waitlistId: id, status: 'cancelled' };
   }
@@ -645,12 +677,15 @@
     Object.keys(data.appointments || {}).forEach(function (id) {
       var appointment = data.appointments[id];
       updates['appointments/' + id] = null;
-      (appointment.lockKeys || []).forEach(function (key) { updates['scheduleLocks/' + key] = null; });
+      (appointment.lockKeys || []).forEach(function (key) {
+        updates['scheduleLocks/' + key] = null;
+        updates['occupiedSlots/' + key] = null;
+      });
     });
     Object.keys(data.waitlist || {}).forEach(function (id) { updates['waitlist/' + id] = null; });
     updates['users/' + user.uid] = null;
     if (user.isAdmin) updates['adminDevices/' + user.uid] = null;
-    await multiPathUpdate(updates);
+    await multiPathUpdateWithOccupancyFallback(updates);
     if (root.AdarNative && root.AdarNative.unregisterPush) {
       try { await root.AdarNative.unregisterPush(); } catch (e) { /* Continue deletion. */ }
     }

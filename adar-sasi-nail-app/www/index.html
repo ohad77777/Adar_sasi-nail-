@@ -267,21 +267,25 @@ async function refreshV2Data(sessionUser) {
     admin: {
       biz: business.name || 'Adar Sasi Nail', phone: business.phone || '', logo: business.logoUrl || null,
       instagram: business.instagram || '', tiktok: business.tiktok || '', facebook: business.facebook || '',
-      cH: business.cancellationHours ?? 24
+      cH: business.cancellationHours ?? 24, bookingLeadMinutes: business.bookingLeadMinutes ?? 30
     },
     svcs: objectToArray(pub.services).map(x => ({
       id: x.id, name: x.name, dur: x.durationMinutes, price: x.priceIls,
-      color: x.color || '#FFD700', img: x.imageUrl || null, on: x.active ? 1 : 0
-    })).sort((a,b) => String(a.id).localeCompare(String(b.id))),
-    gal: objectToArray(pub.gallery).filter(x => x.active !== false).map(x => ({ id:x.id, img:x.imageUrl, cap:x.caption || '' })),
-    openSlots, bl: blocked,
+      color: x.color || '#FFD700', img: x.imageUrl || null, on: x.active ? 1 : 0, sortOrder: x.sortOrder
+    })).sort((a,b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) || String(a.id).localeCompare(String(b.id))),
+    gal: objectToArray(pub.gallery).filter(x => x.active !== false)
+      .sort((a,b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999))
+      .map(x => ({ id:x.id, img:x.imageUrl, cap:x.caption || '' })),
+    openSlots, bl: blocked, occupiedSlots: data.occupiedSlots || {},
     apts: objectToArray(data.appointments).map(x => ({
       id:x.id, cid:data.user.uid, sid:x.serviceId || '', sn:x.serviceName, date:x.date, time:x.time,
-      dur:x.durationMinutes, price:x.priceIls, st:x.status, notes:x.notes || ''
+      dur:x.durationMinutes, price:x.priceIls, st:x.status, notes:x.notes || '',
+      hasArt:!!x.hasArt, hasExt:!!x.hasExtension, extCount:x.extensionCount || 0
     })),
     waitlist: objectToArray(data.waitlist).map(x => ({
       id:x.id, cid:data.user.uid, sid:x.serviceId, sn:x.serviceName, date:x.date,
-      timeFrom:x.timeFrom, timeTo:x.timeTo, st:x.status
+      timeFrom:x.timeFrom, timeTo:x.timeTo, st:x.status,
+      approvedDate:x.approvedDate || '', approvedTime:x.approvedTime || ''
     })),
     ntf: objectToArray(data.notifications).map(x => ({
       id:x.id, cid:data.user.uid, msg:(x.title ? x.title + ' — ' : '') + (x.body || ''),
@@ -382,14 +386,28 @@ function slt(date, dur) {
   const daySlots = db.openSlots[date];
   const openTimes = Object.keys(daySlots).filter(t => daySlots[t] === true).sort();
   if (openTimes.length === 0) return [];
-  const res = [], bookedSlots = {}, apts = V2_ENABLED ? [] : (db.apts || []);
-  apts.filter(a => a.date === date && a.st !== 'cancelled').forEach(a => {
+  const res = [], bookedSlots = {}, apts = db.apts || [];
+  Object.keys(db.occupiedSlots || {}).forEach(key => {
+    if (!key.startsWith(date + '_')) return;
+    const t = key.slice(date.length + 1).replace('-', ':');
+    bookedSlots[t] = true;
+  });
+  apts.filter(a => a.date === date && a.st !== 'cancelled' && a.st !== 'rejected').forEach(a => {
     const [h, m] = a.time.split(':').map(Number); const start = h * 60 + m;
     for (let i = 0; i < a.dur; i += 5) { const t = start + i; bookedSlots[String(Math.floor(t/60)).padStart(2,'0') + ':' + String(t%60).padStart(2,'0')] = true; }
   });
-  for (const time of openTimes) { if (!bookedSlots[time]) res.push({time: time, free: true}); }
+  for (const time of openTimes) {
+    const [h, m] = time.split(':').map(Number);
+    let overlaps = false;
+    for (let i = 0; i < dur; i += 5) {
+      const t = h * 60 + m + i;
+      const key = String(Math.floor(t/60)).padStart(2,'0') + ':' + String(t%60).padStart(2,'0');
+      if (bookedSlots[key]) { overlaps = true; break; }
+    }
+    if (!overlaps) res.push({time: time, free: true});
+  }
   const td = todayIsrael();
-  if (date === td) { const now = new Date(), nm = now.getHours() * 60 + now.getMinutes(); return res.filter(s => { const [h, m] = s.time.split(':').map(Number); return h * 60 + m > nm + 30; }); }
+  if (date === td) { const now = new Date(), nm = now.getHours() * 60 + now.getMinutes(); return res.filter(s => { const [h, m] = s.time.split(':').map(Number); return h * 60 + m > nm + Number(db.admin?.bookingLeadMinutes ?? 30); }); }
   return res;
 }
 

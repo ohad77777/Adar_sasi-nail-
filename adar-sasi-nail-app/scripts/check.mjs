@@ -28,6 +28,8 @@ const pkg = readJson('package.json');
 const cap = readJson('capacitor.config.json');
 const manifest = readJson('www/manifest.json');
 readJson('firebase/database.rules.draft.json');
+readJson('docs/live-db-security/target-after-migration.rules.json');
+readJson('docs/live-db-security/emergency-lockdown.rules.json');
 readJson('firebase.json');
 readJson('firebase/emulator-seed.json');
 
@@ -57,7 +59,13 @@ for (const rel of [
   'store/privacy-policy-draft.md',
   'store/listing-he.md',
   'www/assets/firebase-config.js',
-  'www/assets/firebase-v2.js'
+  'www/assets/firebase-v2.js',
+  'admin/index.html',
+  'admin/admin.css',
+  'admin/admin.js',
+  'admin/admin-core.js',
+  'firebase/scripts/migrate-legacy-export.mjs',
+  'docs/live-db-security/cutover-runbook-he.md'
 ]) {
   check(existsSync(join(root, rel)) && statSync(join(root, rel)).size > 0, `${rel} exists and is not empty`);
 }
@@ -66,8 +74,18 @@ check(!existsSync(join(root, 'www/admin.html')), 'Admin panel is not bundled int
 check(existsSync(join(root, 'admin/index.html')), 'Separate web admin panel exists outside www');
 check(existsSync(join(root, 'admin/image-utils.js')), 'Admin image compression helper exists');
 const adminHtml = readFileSync(join(root, 'admin/index.html'), 'utf8');
-check(adminHtml.includes('signInAnonymously') && adminHtml.includes('claims.admin===true'), 'Admin panel uses anonymous auth plus admin claim');
-check(adminHtml.includes('public/gallery') && adminHtml.includes('public/services/'), 'Admin panel manages gallery and service images');
+const adminJs = readFileSync(join(root, 'admin/admin.js'), 'utf8');
+const adminCore = readFileSync(join(root, 'admin/admin-core.js'), 'utf8');
+check(adminJs.includes('signInAnonymously') && adminJs.includes('claims.admin === true'), 'Admin panel uses anonymous auth plus admin claim');
+check(adminHtml.includes('data-tab="appointments"') && adminHtml.includes('data-tab="waitlist"') && adminHtml.includes('data-tab="clients"'), 'Admin panel includes appointments, waitlist, and clients');
+check(adminJs.includes('public/gallery') && adminJs.includes('public/services/'), 'Admin panel manages gallery and service images');
+check(!adminJs.includes('localStorage') && !/pass\s*:\s*['"][^'"]+['"]/.test(adminJs), 'Admin panel stores no admin password');
+const draftRules = readFileSync(join(root, 'firebase/database.rules.draft.json'), 'utf8');
+const targetRules = readFileSync(join(root, 'docs/live-db-security/target-after-migration.rules.json'), 'utf8');
+check(draftRules === targetRules, 'Staging draft rules match cutover target rules');
+const parsedRules = JSON.parse(targetRules).rules;
+check(parsedRules['.read'] === false && parsedRules['.write'] === false, 'Target rules keep database root closed');
+check(Boolean(parsedRules.legacyClients && parsedRules.legacyAppointments && parsedRules.occupiedSlots), 'Target rules include legacy archive and occupancy nodes');
 const seed = readJson('firebase/emulator-seed.json');
 check(Object.keys(seed?.public?.services || {}).length === 6, 'Seed has six real services');
 check(Object.keys(seed?.public?.gallery || {}).length === 5, 'Seed has five imported gallery images');
@@ -117,7 +135,7 @@ if (existsSync(googleServicePlistPath)) {
   warnings.push('ios/App/App/GoogleService-Info.plist is missing (gitignored Firebase environment file).');
 }
 
-for (const rel of ['www/assets/firebase-config.js', 'www/assets/firebase-v2.js']) {
+for (const rel of ['www/assets/firebase-config.js', 'www/assets/firebase-v2.js', 'admin/admin.js', 'admin/admin-core.js', 'admin/image-utils.js']) {
   try { new vm.Script(readFileSync(join(root, rel), 'utf8'), { filename: rel }); check(true, `${rel} parses`); }
   catch (error) { check(false, `${rel} parses (${error.message})`); }
 }

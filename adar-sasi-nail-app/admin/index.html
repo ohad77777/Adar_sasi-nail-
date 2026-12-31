@@ -1,77 +1,143 @@
 <!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ניהול תמונות — Adar Sasi Nail</title>
-<style>
-body{font-family:Arial,sans-serif;background:#111;color:#fff;margin:0;padding:20px}main{max-width:900px;margin:auto}
-.card{background:#1d1d1d;border:1px solid #444;border-radius:16px;padding:18px;margin:16px 0}button{background:#d4af37;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer}
-button.danger{background:#8b2635;color:#fff}input,select{width:100%;box-sizing:border-box;padding:11px;margin:8px 0;border-radius:10px;border:1px solid #555;background:#222;color:#fff}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}.item img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
-.muted{color:#bbb}.hidden{display:none}#status{white-space:pre-wrap;line-height:1.6}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-</style>
+<title>ניהול — Adar Sasi Nail</title>
+<link rel="stylesheet" href="admin.css">
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 <script src="../www/assets/firebase-config.js"></script>
 <script src="image-utils.js"></script>
+<script src="admin-core.js"></script>
 </head><body><main>
-<h1>ניהול תמונות עבודות</h1>
-<p class="muted">פאנל נפרד מאפליקציית החנות. רק חשבון עם הרשאת מנהלת יכול לשמור שינויים.</p>
-<section class="card"><div id="status">מתחבר…</div>
-<div class="row"><button id="loginBtn" class="hidden">כניסה אנונימית</button><button id="refreshBtn" class="hidden">רענון הרשאה</button></div>
-<p class="muted">מזהה משתמש: <span id="uid" dir="ltr">—</span></p></section>
+<h1>ניהול Adar Sasi Nail</h1>
+<p class="muted">פאנל ווב נפרד מאפליקציית החנות. רק חשבון עם הרשאת מנהלת יכול לראות ולשנות נתונים.</p>
+<section id="demoBanner" class="card demo hidden"><strong>מצב דמו</strong> — נתונים סינתטיים בלבד, בלי חיבור ל-Firebase ובלי שמירה אמיתית.</section>
+<section class="card">
+  <div id="status">מתחבר…</div>
+  <div class="row">
+    <button id="loginBtn" class="hidden">כניסה אנונימית</button>
+    <button id="refreshBtn" class="secondary hidden">רענון הרשאה</button>
+    <button id="copyUidBtn" class="secondary hidden">העתקת מזהה משתמש</button>
+    <button id="logoutBtn" class="secondary hidden">התנתקות</button>
+    <button id="reloadBtn" class="secondary hidden">טעינת נתונים מחדש</button>
+  </div>
+  <p class="muted">מזהה משתמש: <span id="uid" dir="ltr">—</span></p>
+  <div id="loadWarnings" class="muted"></div>
+</section>
 
 <section id="adminArea" class="hidden">
-<div class="card"><h2>הוספת תמונה לגלריה</h2>
-<input id="galleryFile" type="file" accept="image/*">
-<input id="caption" maxlength="120" placeholder="כיתוב לתמונה (לא חובה)">
-<button id="uploadGallery">דחיסה והעלאה לגלריה</button>
-<p class="muted">התמונה מוקטנת עד 1200px ונדחסת ל-JPEG לפני שמירה, כדי לשמור על המסלול החינמי.</p></div>
+  <nav id="tabs">
+    <button data-tab="dashboard" class="active">לוח בקרה</button>
+    <button data-tab="appointments">תורים</button>
+    <button data-tab="waitlist">רשימת המתנה</button>
+    <button data-tab="clients">לקוחות</button>
+    <button data-tab="services">טיפולים</button>
+    <button data-tab="gallery">גלריה</button>
+    <button data-tab="availability">זמינות</button>
+    <button data-tab="business">פרטי עסק</button>
+    <button data-tab="broadcast">הודעה ללקוחות</button>
+  </nav>
 
-<div class="card"><h2>תמונות בגלריה</h2><div id="gallery" class="grid"></div></div>
+  <section data-panel="dashboard">
+    <div class="stats">
+      <div class="card"><div class="stat" id="statPending">0</div><div>תורים ממתינים</div></div>
+      <div class="card"><div class="stat" id="statToday">0</div><div>תורים היום</div></div>
+      <div class="card"><div class="stat" id="statWaitlist">0</div><div>ממתינות ברשימה</div></div>
+      <div class="card"><div class="stat" id="statClients">0</div><div>לקוחות</div></div>
+    </div>
+    <div class="card"><h2>ממתינים לאישור</h2><div id="pendingList" class="list"></div></div>
+    <div class="card"><h2>התראות ניהול אחרונות</h2><div id="adminNotifications" class="list"></div></div>
+  </section>
 
-<div class="card"><h2>עדכון תמונת טיפול</h2>
-<select id="serviceSelect"></select><input id="serviceFile" type="file" accept="image/*">
-<button id="uploadService">דחיסה ועדכון תמונת טיפול</button><div id="services" class="grid" style="margin-top:16px"></div></div>
-</section></main>
-<script>
-const $=id=>document.getElementById(id); let auth,db,user,isAdmin=false,publicData={};
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function setStatus(t){$('status').textContent=t}
-function imageSrc(url){return url&&url.startsWith('assets/')?'../www/'+url:url}
-async function init(){
- const cfg=window.ADAR_FIREBASE_V2_CONFIG;
- if(!cfg?.enabled||!cfg.firebaseConfig) throw new Error('קונפיג Firebase לא נטען. פרסמי את admin לצד www/assets/firebase-config.js.');
- const app=firebase.apps.find(a=>a.name==='adar-admin')||firebase.initializeApp(cfg.firebaseConfig,'adar-admin');
- auth=app.auth(); db=app.database(); await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
- auth.onAuthStateChanged(async u=>{user=u;$('uid').textContent=u?.uid||'—';$('loginBtn').classList.toggle('hidden',!!u);$('refreshBtn').classList.toggle('hidden',!u);
-  if(!u){setStatus('יש להיכנס פעם אחת. אחר כך החיבור נשמר במכשיר.');return}
-  const token=await u.getIdTokenResult(true); isAdmin=token.claims.admin===true;
-  $('adminArea').classList.toggle('hidden',!isAdmin);
-  if(!isAdmin){setStatus('החשבון מחובר אבל אין לו עדיין הרשאת מנהלת. שלחי את מזהה המשתמש לאוהד כדי שייתן admin claim.');return}
-  setStatus('מחוברת כמנהלת. אפשר להעלות תמונות.'); await loadPublic();
- });
-}
-async function loadPublic(){
- publicData=(await db.ref('public').once('value')).val()||{};
- const gallery=Object.entries(publicData.gallery||{}).sort((a,b)=>(a[1].sortOrder||0)-(b[1].sortOrder||0));
- $('gallery').innerHTML=gallery.length?gallery.map(([id,x])=>`<div class="item"><img src="${esc(imageSrc(x.imageUrl))}" alt=""><p>${esc(x.caption||'')}</p><button class="danger" data-delete="${esc(id)}">מחיקה</button></div>`).join(''):'<p class="muted">אין תמונות עדיין.</p>';
- document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(confirm('למחוק את התמונה מהגלריה?')){await db.ref('public/gallery/'+b.dataset.delete).remove();await loadPublic();}});
- const services=Object.entries(publicData.services||{}).sort((a,b)=>(a[1].sortOrder||0)-(b[1].sortOrder||0));
- $('serviceSelect').innerHTML=services.map(([id,x])=>`<option value="${esc(id)}">${esc(x.name)}</option>`).join('');
- $('services').innerHTML=services.map(([id,x])=>`<div class="item"><img src="${esc(imageSrc(x.imageUrl))}" alt=""><p>${esc(x.name)}</p></div>`).join('');
-}
-$('loginBtn').onclick=async()=>{try{await auth.signInAnonymously()}catch(e){setStatus('שגיאת כניסה: '+e.message)}};
-$('refreshBtn').onclick=async()=>{await user?.getIdToken(true);location.reload()};
-$('uploadGallery').onclick=async()=>{try{setStatus('דוחס ומעלה תמונה…');
- const dataUrl=await AdarAdminImages.compressImageFile($('galleryFile').files[0]);
- const item=AdarAdminImages.galleryItem(dataUrl,$('caption').value,Date.now());
- await db.ref('public/gallery').push(item); $('galleryFile').value='';$('caption').value='';await loadPublic();setStatus('התמונה נוספה לגלריה והלקוחות יראו אותה.');
-}catch(e){setStatus('לא הצלחנו להעלות: '+e.message)}};
-$('uploadService').onclick=async()=>{try{const id=$('serviceSelect').value;if(!id)throw new Error('אין טיפול נבחר');
- setStatus('דוחס ומעדכן תמונת טיפול…');const dataUrl=await AdarAdminImages.compressImageFile($('serviceFile').files[0]);
- if(dataUrl.length>AdarAdminImages.MAX_DATA_URL_LENGTH)throw new Error('התמונה גדולה מדי אחרי דחיסה');
- await db.ref('public/services/'+id+'/imageUrl').set(dataUrl);await loadPublic();setStatus('תמונת הטיפול עודכנה.');
-}catch(e){setStatus('לא הצלחנו לעדכן: '+e.message)}};
-init().catch(e=>setStatus('שגיאה: '+e.message));
-</script></body></html>
+  <section data-panel="appointments" class="hidden">
+    <div class="card"><h2>תורים לפי תאריך</h2>
+      <div class="form-grid">
+        <label>תאריך<input id="appointmentDate" type="date"></label>
+        <label>סטטוס<select id="appointmentStatus"><option value="">הכול</option><option value="pending">ממתין</option><option value="approved">מאושר</option><option value="rejected">נדחה</option><option value="cancelled">בוטל</option></select></label>
+      </div>
+      <div id="appointmentsList" class="list"></div>
+    </div>
+  </section>
+
+  <section data-panel="waitlist" class="hidden">
+    <div class="card"><h2>רשימת המתנה</h2><div id="waitlistList" class="list"></div></div>
+  </section>
+
+  <section data-panel="clients" class="hidden">
+    <div class="card"><h2>לקוחות</h2>
+      <input id="clientSearch" type="search" placeholder="חיפוש לפי שם או טלפון">
+      <p class="muted">לקוחות legacy אינן מחוברות אוטומטית לחשבון חדש לפי טלפון לא מאומת.</p>
+      <div id="clientsList" class="list"></div>
+    </div>
+  </section>
+
+  <section data-panel="services" class="hidden">
+    <div class="card"><h2 id="serviceFormTitle">הוספת טיפול</h2>
+      <input id="serviceId" type="hidden">
+      <div class="form-grid">
+        <label>שם<input id="serviceName" maxlength="100"></label>
+        <label>משך בדקות<input id="serviceDuration" type="number" min="5" max="600" step="5"></label>
+        <label>מחיר ₪<input id="servicePrice" type="number" min="0" max="10000"></label>
+        <label>צבע<input id="serviceColor" type="color" value="#d4af37"></label>
+        <label>סדר תצוגה<input id="serviceSort" type="number"></label>
+        <label>תמונה<input id="serviceFile" type="file" accept="image/*"></label>
+      </div>
+      <label><input id="serviceActive" type="checkbox" checked style="width:auto"> מוצג ללקוחות</label>
+      <div class="actions"><button id="saveService">שמירת טיפול</button><button id="clearService" class="secondary">ניקוי טופס</button></div>
+    </div>
+    <div class="card"><h2>טיפולים קיימים</h2><div id="servicesList" class="grid"></div></div>
+  </section>
+
+  <section data-panel="gallery" class="hidden">
+    <div class="card"><h2>הוספת תמונה לגלריה</h2>
+      <input id="galleryFile" type="file" accept="image/*">
+      <input id="galleryCaption" maxlength="120" placeholder="כיתוב לתמונה (לא חובה)">
+      <button id="uploadGallery">דחיסה והעלאה לגלריה</button>
+      <p class="muted">התמונה מוקטנת עד 1200px ונדחסת ל-JPEG לפני שמירה.</p>
+    </div>
+    <div class="card"><h2>תמונות בגלריה</h2><div id="galleryList" class="grid"></div></div>
+  </section>
+
+  <section data-panel="availability" class="hidden">
+    <div class="card"><h2>זמינות לפי תאריך</h2>
+      <div class="form-grid">
+        <label>תאריך<input id="availabilityDate" type="date"></label>
+        <label>שעות התחלה, מופרדות בפסיק<input id="availabilityTimes" placeholder="09:00, 10:30, 12:00"></label>
+      </div>
+      <label><input id="availabilityBlocked" type="checkbox" style="width:auto"> היום חסום</label>
+      <div class="actions"><button id="saveAvailability">שמירת זמינות</button><button id="deleteAvailability" class="danger">מחיקת תאריך</button></div>
+      <p class="muted">שעות תפוסות מוסתרות ללקוחות באמצעות occupiedSlots; נעילות התורים הן ההגנה הקובעת מפני כפילות.</p>
+    </div>
+    <div class="card"><h2>תאריכים מוגדרים</h2><div id="availabilityList" class="list"></div></div>
+  </section>
+
+  <section data-panel="business" class="hidden">
+    <div class="card"><h2>פרטי עסק ורשתות חברתיות</h2>
+      <div class="form-grid">
+        <label>שם העסק<input id="businessName"></label>
+        <label>טלפון<input id="businessPhone" dir="ltr"></label>
+        <label>Instagram<input id="businessInstagram" dir="ltr"></label>
+        <label>TikTok<input id="businessTiktok" dir="ltr"></label>
+        <label>Facebook<input id="businessFacebook" dir="ltr"></label>
+        <label>שעות ביטול מראש<input id="businessCancellation" type="number" min="0" max="168"></label>
+        <label>דקות מינימום לפני תור<input id="businessLead" type="number" min="0" max="1440"></label>
+        <label>לוגו<input id="businessLogoFile" type="file" accept="image/*"></label>
+      </div>
+      <div id="businessLogoPreview"></div>
+      <button id="saveBusiness">שמירת פרטי עסק</button>
+    </div>
+  </section>
+
+  <section data-panel="broadcast" class="hidden">
+    <div class="card"><h2>הודעה לכל הלקוחות החדשות</h2>
+      <label>כותרת<input id="broadcastTitle" maxlength="120"></label>
+      <label>הודעה<textarea id="broadcastBody" rows="5" maxlength="1000"></textarea></label>
+      <button id="sendBroadcast">שליחה לתיבת ההודעות באפליקציה</button>
+      <p class="muted">זו הודעה בתוך האפליקציה. Push לטלפון יישלח רק כששולח ה-Push החינמי והבדיקות במכשירים אמיתיים יושלמו.</p>
+    </div>
+  </section>
+</section>
+</main>
+<script src="admin.js"></script>
+</body></html>

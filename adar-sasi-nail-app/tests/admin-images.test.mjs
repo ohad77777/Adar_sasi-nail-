@@ -15,11 +15,12 @@ test('admin image compression limits dimensions and data URL size', () => {
 });
 
 test('admin panel is separate, anonymous and claim-gated', () => {
-  const html = readFileSync(new URL('../admin/index.html', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../admin/index.html', import.meta.url), 'utf8')
+    + readFileSync(new URL('../admin/admin.js', import.meta.url), 'utf8');
   assert.match(html, /dir="rtl"/);
   assert.match(html, /signInAnonymously/);
-  assert.match(html, /claims\.admin===true/);
-  assert.match(html, /public\/gallery/);
+  assert.match(html, /claims\.admin === true/);
+  assert.match(html, /public\/gallery|galleryList/);
   assert.match(html, /public\/services\//);
   assert.doesNotMatch(html, /signInWithPhoneNumber|OneSignal/);
 });
